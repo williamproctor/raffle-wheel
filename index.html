@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GrowthX Raffle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#F1EEE9;
+  --fg:#060809;
+  --pink:#F8C8DC;
+  --yellow:#F5E6A3;
+  --card:#FFFFFF;
+  --muted:#A8A29E;
+  --border:#E7E5E4;
+  --radius:16px;
+  --pill:999px;
+  --font-body:'Inter',system-ui,sans-serif;
+  --font-display:'DM Serif Display',Georgia,serif;
+}
+html{font-size:16px;-webkit-font-smoothing:antialiased}
+body{
+  background:var(--bg);
+  color:var(--fg);
+  font-family:var(--font-body);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* ── Layout ── */
+.app{
+  max-width:1200px;
+  margin:0 auto;
+  padding:2rem 1.5rem 3rem;
+}
+header{
+  text-align:center;
+  margin-bottom:2.5rem;
+}
+.logo{
+  font-family:var(--font-body);
+  font-weight:600;
+  font-size:1.5rem;
+  letter-spacing:-0.02em;
+  margin-bottom:.25rem;
+  display:inline-flex;
+  align-items:baseline;
+  gap:0;
+}
+.logo .x{
+  font-weight:700;
+  display:inline-block;
+  transform:rotate(-12deg) translateY(-1px);
+  font-size:1.15em;
+}
+.logo .dot{
+  color:var(--muted);
+}
+header h1{
+  font-family:var(--font-display);
+  font-size:clamp(1.5rem,4vw,2.25rem);
+  font-weight:400;
+  margin-top:.5rem;
+  letter-spacing:-0.01em;
+}
+header p{
+  color:var(--muted);
+  font-size:.95rem;
+  margin-top:.35rem;
+}
+
+.main{
+  display:grid;
+  grid-template-columns:1fr 380px;
+  gap:2.5rem;
+  align-items:start;
+}
+
+/* ── Wheel Area ── */
+.wheel-area{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:1.5rem;
+}
+.wheel-container{
+  position:relative;
+  width:min(500px,100%);
+  aspect-ratio:1;
+}
+.wheel-container canvas{
+  width:100%;
+  height:100%;
+  display:block;
+}
+.pointer{
+  position:absolute;
+  top:-8px;
+  left:50%;
+  transform:translateX(-50%);
+  width:0;height:0;
+  border-left:14px solid transparent;
+  border-right:14px solid transparent;
+  border-top:30px solid var(--fg);
+  z-index:2;
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.15));
+}
+.center-circle{
+  position:absolute;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  width:60px;height:60px;
+  background:var(--fg);
+  border-radius:50%;
+  z-index:2;
+  box-shadow:0 2px 8px rgba(0,0,0,.2);
+  display:flex;align-items:center;justify-content:center;
+}
+.center-circle::after{
+  content:'';
+  width:20px;height:20px;
+  background:var(--bg);
+  border-radius:50%;
+}
+.spin-btn{
+  background:var(--fg);
+  color:var(--bg);
+  border:none;
+  font-family:var(--font-body);
+  font-weight:600;
+  font-size:1.05rem;
+  padding:.85rem 2.5rem;
+  border-radius:var(--pill);
+  cursor:pointer;
+  transition:transform .15s,opacity .15s;
+  letter-spacing:-.01em;
+}
+.spin-btn:hover{transform:scale(1.03)}
+.spin-btn:active{transform:scale(.98)}
+.spin-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.wheel-empty{
+  position:absolute;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:.5rem;
+  color:var(--muted);
+  font-size:.95rem;
+  pointer-events:none;
+}
+.wheel-empty svg{width:48px;height:48px;stroke:var(--muted);stroke-width:1.5;fill:none}
+
+/* ── Sidebar ── */
+.sidebar{
+  display:flex;
+  flex-direction:column;
+  gap:1.25rem;
+}
+.card{
+  background:var(--card);
+  border-radius:var(--radius);
+  border:1px solid var(--border);
+  padding:1.25rem;
+}
+
+/* Upload zone */
+.upload-zone{
+  border:2px dashed var(--border);
+  border-radius:var(--radius);
+  padding:1.5rem;
+  text-align:center;
+  cursor:pointer;
+  transition:border-color .2s,background .2s;
+  position:relative;
+}
+.upload-zone:hover,.upload-zone.drag-over{
+  border-color:var(--fg);
+  background:rgba(6,8,9,.03);
+}
+.upload-zone input{
+  position:absolute;inset:0;opacity:0;cursor:pointer;
+}
+.upload-zone svg{
+  width:36px;height:36px;
+  stroke:var(--muted);stroke-width:1.5;fill:none;
+  margin-bottom:.5rem;
+}
+.upload-zone p{font-size:.85rem;color:var(--muted);line-height:1.5}
+.upload-zone strong{color:var(--fg);font-weight:600}
+
+/* Manual add */
+.add-row{
+  display:flex;
+  gap:.5rem;
+}
+.add-row input{
+  flex:1;
+  padding:.65rem 1rem;
+  border:1px solid var(--border);
+  border-radius:var(--pill);
+  font-family:var(--font-body);
+  font-size:.9rem;
+  background:var(--card);
+  outline:none;
+  transition:border-color .15s;
+}
+.add-row input:focus{border-color:var(--fg)}
+.add-row input::placeholder{color:var(--muted)}
+.add-btn{
+  background:var(--fg);
+  color:var(--bg);
+  border:none;
+  font-family:var(--font-body);
+  font-weight:600;
+  font-size:.85rem;
+  padding:.65rem 1.25rem;
+  border-radius:var(--pill);
+  cursor:pointer;
+  transition:opacity .15s;
+  white-space:nowrap;
+}
+.add-btn:hover{opacity:.85}
+
+/* Participant list */
+.list-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:.75rem;
+}
+.list-header h3{
+  font-size:.85rem;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+}
+.badge{
+  background:var(--fg);
+  color:var(--bg);
+  font-size:.7rem;
+  font-weight:600;
+  padding:.15rem .55rem;
+  border-radius:var(--pill);
+  margin-left:.5rem;
+}
+.clear-btn{
+  background:none;
+  border:none;
+  color:var(--muted);
+  font-family:var(--font-body);
+  font-size:.8rem;
+  cursor:pointer;
+  padding:.25rem .5rem;
+  border-radius:8px;
+  transition:color .15s,background .15s;
+}
+.clear-btn:hover{color:#dc2626;background:rgba(220,38,38,.06)}
+.participant-list{
+  max-height:320px;
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+  gap:.35rem;
+}
+.participant-list::-webkit-scrollbar{width:4px}
+.participant-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.participant-item{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:.5rem .75rem;
+  border-radius:10px;
+  font-size:.88rem;
+  transition:background .15s;
+}
+.participant-item:hover{background:rgba(6,8,9,.03)}
+.participant-item .remove{
+  background:none;border:none;
+  color:var(--muted);
+  cursor:pointer;
+  padding:2px;
+  border-radius:6px;
+  display:flex;
+  transition:color .15s;
+  opacity:0;
+}
+.participant-item:hover .remove{opacity:1}
+.participant-item .remove:hover{color:#dc2626}
+.participant-item .remove svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;fill:none}
+.empty-list{
+  text-align:center;
+  padding:2rem 1rem;
+  color:var(--muted);
+  font-size:.85rem;
+  line-height:1.6;
+}
+
+/* ── Winner Modal ── */
+.modal-overlay{
+  position:fixed;inset:0;
+  background:rgba(6,8,9,.6);
+  backdrop-filter:blur(8px);
+  z-index:100;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;
+  transition:opacity .3s;
+}
+.modal-overlay.active{opacity:1;pointer-events:all}
+.modal{
+  background:var(--card);
+  border-radius:24px;
+  padding:3rem 2.5rem;
+  text-align:center;
+  max-width:460px;
+  width:90%;
+  transform:scale(.9) translateY(20px);
+  transition:transform .4s cubic-bezier(.22,1,.36,1);
+  position:relative;
+  z-index:2;
+}
+.modal-overlay.active .modal{transform:scale(1) translateY(0)}
+.modal .trophy{
+  font-size:3.5rem;
+  margin-bottom:.75rem;
+  display:block;
+}
+.modal h2{
+  font-family:var(--font-display);
+  font-size:1.15rem;
+  font-weight:400;
+  color:var(--muted);
+  margin-bottom:.25rem;
+}
+.modal .winner-name{
+  font-family:var(--font-display);
+  font-size:clamp(2rem,5vw,2.75rem);
+  font-weight:400;
+  letter-spacing:-.02em;
+  margin-bottom:1.75rem;
+  line-height:1.2;
+}
+.modal-actions{
+  display:flex;
+  flex-direction:column;
+  gap:.6rem;
+  align-items:center;
+}
+.modal-actions .btn-primary{
+  background:var(--fg);
+  color:var(--bg);
+  border:none;
+  font-family:var(--font-body);
+  font-weight:600;
+  font-size:.95rem;
+  padding:.8rem 2rem;
+  border-radius:var(--pill);
+  cursor:pointer;
+  transition:transform .15s;
+  width:100%;
+}
+.modal-actions .btn-primary:hover{transform:scale(1.02)}
+.modal-actions .btn-secondary{
+  background:none;
+  border:1px solid var(--border);
+  color:var(--fg);
+  font-family:var(--font-body);
+  font-weight:500;
+  font-size:.88rem;
+  padding:.7rem 1.5rem;
+  border-radius:var(--pill);
+  cursor:pointer;
+  transition:background .15s;
+  width:100%;
+}
+.modal-actions .btn-secondary:hover{background:rgba(6,8,9,.03)}
+.modal-actions .btn-link{
+  background:none;border:none;
+  color:var(--muted);
+  font-family:var(--font-body);
+  font-size:.8rem;
+  cursor:pointer;
+  padding:.35rem;
+  margin-top:.25rem;
+}
+.modal-actions .btn-link:hover{color:var(--fg)}
+
+/* ── Confetti Canvas ── */
+#confetti{
+  position:fixed;inset:0;
+  z-index:101;
+  pointer-events:none;
+}
+
+/* ── Responsive ── */
+@media(max-width:840px){
+  .main{
+    grid-template-columns:1fr;
+    max-width:540px;
+    margin:0 auto;
+  }
+  .wheel-container{max-width:400px;margin:0 auto}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">Growth<span class="x">X</span><span class="dot">.</span></div>
+    <h1>Raffle Giveaway</h1>
+    <p>Win a pair of <strong>Bose Headphones</strong></p>
+  </header>
+
+  <div class="main">
+    <div class="wheel-area">
+      <div class="wheel-container">
+        <div class="pointer"></div>
+        <canvas id="wheel"></canvas>
+        <div class="center-circle"></div>
+        <div class="wheel-empty" id="wheelEmpty">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <span>Add participants to begin</span>
+        </div>
+      </div>
+      <button class="spin-btn" id="spinBtn" disabled>Spin the Wheel</button>
+    </div>
+
+    <div class="sidebar">
+      <!-- CSV Upload -->
+      <div class="upload-zone" id="dropZone">
+        <input type="file" accept=".csv,.txt" id="fileInput">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <p><strong>Upload CSV</strong> or drag & drop<br>One name per row</p>
+      </div>
+
+      <!-- Manual Add -->
+      <div class="add-row">
+        <input type="text" id="nameInput" placeholder="Add a name...">
+        <button class="add-btn" id="addBtn">Add</button>
+      </div>
+
+      <!-- Participant List -->
+      <div class="card">
+        <div class="list-header">
+          <h3>Participants <span class="badge" id="countBadge">0</span></h3>
+          <button class="clear-btn" id="clearBtn">Clear all</button>
+        </div>
+        <div class="participant-list" id="participantList">
+          <div class="empty-list" id="emptyMsg">
+            No participants yet.<br>Upload a CSV or add names manually.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Winner Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <span class="trophy">🎧</span>
+    <h2>Congratulations!</h2>
+    <div class="winner-name" id="winnerName"></div>
+    <div class="modal-actions">
+      <button class="btn-primary" id="btnSpinAgain">Spin Again</button>
+      <button class="btn-secondary" id="btnRemoveWinner">Remove Winner &amp; Spin Again</button>
+      <button class="btn-link" id="btnClose">Close</button>
+    </div>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+
+<script>
+(() => {
+  const SEGMENT_COLORS = [
+    '#F8C8DC','#F5E6A3','#E8E4DF','#FDDDE6','#FCF0C8',
+    '#DDD8D0','#F5CCD4','#F9ECBA','#F1EEE9','#FBD5DE',
+    '#F7E9AB','#E3DED8'
+  ];
+
+  let participants = [];
+  let spinning = false;
+  let currentAngle = 0;
+  let lastWinner = null;
+
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const spinBtn = document.getElementById('spinBtn');
+  const nameInput = document.getElementById('nameInput');
+  const addBtn = document.getElementById('addBtn');
+  const fileInput = document.getElementById('fileInput');
+  const dropZone = document.getElementById('dropZone');
+  const participantList = document.getElementById('participantList');
+  const countBadge = document.getElementById('countBadge');
+  const clearBtn = document.getElementById('clearBtn');
+  const emptyMsg = document.getElementById('emptyMsg');
+  const wheelEmpty = document.getElementById('wheelEmpty');
+  const modalOverlay = document.getElementById('modalOverlay');
+  const winnerNameEl = document.getElementById('winnerName');
+  const btnSpinAgain = document.getElementById('btnSpinAgain');
+  const btnRemoveWinner = document.getElementById('btnRemoveWinner');
+  const btnClose = document.getElementById('btnClose');
+  const confettiCanvas = document.getElementById('confetti');
+  const confettiCtx = confettiCanvas.getContext('2d');
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const size = Math.floor(rect.width);
+    canvas.width = size * 2;
+    canvas.height = size * 2;
+    confettiCanvas.width = window.innerWidth;
+    confettiCanvas.height = window.innerHeight;
+    drawWheel();
+  }
+
+  function drawWheel() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const r = cx - 8;
+    ctx.clearRect(0, 0, w, h);
+
+    if (participants.length === 0) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#E8E4DF';
+      ctx.fill();
+      ctx.strokeStyle = '#DDD8D0';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      return;
+    }
+
+    const n = participants.length;
+    const arc = (Math.PI * 2) / n;
+
+    for (let i = 0; i < n; i++) {
+      const startAngle = currentAngle + i * arc;
+      const endAngle = startAngle + arc;
+      const color = SEGMENT_COLORS[i % SEGMENT_COLORS.length];
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, startAngle, endAngle);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, startAngle, endAngle);
+      ctx.closePath();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(startAngle + arc / 2);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#060809';
+      const fontSize = Math.min(Math.max(r * 0.07, 12), n <= 8 ? 22 : n <= 16 ? 16 : 12);
+      ctx.font = `600 ${fontSize}px Inter, system-ui, sans-serif`;
+      const maxTextWidth = r * 0.6;
+      let name = participants[i];
+      if (ctx.measureText(name).width > maxTextWidth) {
+        while (ctx.measureText(name + '...').width > maxTextWidth && name.length > 1) {
+          name = name.slice(0, -1);
+        }
+        name += '...';
+      }
+      ctx.fillText(name, r - 20, fontSize * 0.35);
+      ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(6,8,9,.08)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  function updateUI() {
+    countBadge.textContent = participants.length;
+    spinBtn.disabled = participants.length < 2 || spinning;
+    wheelEmpty.style.display = participants.length === 0 ? 'flex' : 'none';
+
+    if (participants.length === 0) {
+      participantList.innerHTML = '';
+      participantList.appendChild(emptyMsg);
+      emptyMsg.style.display = 'block';
+    } else {
+      emptyMsg.style.display = 'none';
+      participantList.innerHTML = '';
+      participants.forEach((name, i) => {
+        const item = document.createElement('div');
+        item.className = 'participant-item';
+        item.innerHTML = `
+          <span>${escapeHtml(name)}</span>
+          <button class="remove" data-index="${i}" aria-label="Remove ${escapeHtml(name)}">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>`;
+        participantList.appendChild(item);
+      });
+    }
+    drawWheel();
+  }
+
+  function escapeHtml(str) {
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  function addName(name) {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    participants.push(trimmed);
+    updateUI();
+  }
+
+  function removeName(index) {
+    participants.splice(index, 1);
+    updateUI();
+  }
+
+  const HEADER_PATTERNS = /^(name|names|attendee|attendees|participant|participants|first\s*name|full\s*name|email|#|no\.?|id)$/i;
+
+  function parseCSV(text) {
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length === 0) return;
+    let start = 0;
+    const firstVal = lines[0].split(',')[0].replace(/^["']|["']$/g, '').trim();
+    if (HEADER_PATTERNS.test(firstVal)) start = 1;
+    for (let i = start; i < lines.length; i++) {
+      const cols = lines[i].split(',');
+      const name = cols[0].replace(/^["']|["']$/g, '').trim();
+      if (name && !HEADER_PATTERNS.test(name)) addName(name);
+    }
+  }
+
+  // Spin logic
+  function spin() {
+    if (participants.length < 2 || spinning) return;
+    spinning = true;
+    spinBtn.disabled = true;
+
+    const totalRotation = Math.PI * 2 * (8 + Math.random() * 4);
+    const duration = 5000 + Math.random() * 1000;
+    const startAngle = currentAngle;
+    const startTime = performance.now();
+
+    function easeOutQuart(t) {
+      return 1 - Math.pow(1 - t, 4);
+    }
+
+    function animate(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = easeOutQuart(progress);
+      currentAngle = startAngle + totalRotation * eased;
+      drawWheel();
+
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        spinning = false;
+        spinBtn.disabled = false;
+        const n = participants.length;
+        const arc = (Math.PI * 2) / n;
+        const normalizedAngle = ((Math.PI * 2) - (currentAngle % (Math.PI * 2)) + (Math.PI * 2)) % (Math.PI * 2);
+        const pointerAngle = (normalizedAngle + Math.PI * 1.5) % (Math.PI * 2);
+        const winnerIndex = Math.floor(pointerAngle / arc) % n;
+        lastWinner = winnerIndex;
+        showWinner(participants[winnerIndex]);
+      }
+    }
+    requestAnimationFrame(animate);
+  }
+
+  function showWinner(name) {
+    winnerNameEl.textContent = name;
+    modalOverlay.classList.add('active');
+    launchConfetti();
+  }
+
+  function hideModal() {
+    modalOverlay.classList.remove('active');
+    stopConfetti();
+  }
+
+  // Confetti
+  let confettiParticles = [];
+  let confettiRunning = false;
+  const CONFETTI_COLORS = ['#F8C8DC','#F5E6A3','#060809','#DDD8D0','#E8E4DF','#ff6b8a','#ffd700','#a78bfa'];
+
+  function launchConfetti() {
+    confettiParticles = [];
+    for (let i = 0; i < 150; i++) {
+      confettiParticles.push({
+        x: Math.random() * confettiCanvas.width,
+        y: Math.random() * confettiCanvas.height * -1,
+        w: Math.random() * 10 + 5,
+        h: Math.random() * 6 + 3,
+        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+        vx: (Math.random() - 0.5) * 4,
+        vy: Math.random() * 3 + 2,
+        rotation: Math.random() * Math.PI * 2,
+        rv: (Math.random() - 0.5) * 0.15,
+        opacity: 1
+      });
+    }
+    confettiRunning = true;
+    animateConfetti();
+  }
+
+  function animateConfetti() {
+    if (!confettiRunning) return;
+    confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    let alive = 0;
+    confettiParticles.forEach(p => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.04;
+      p.rotation += p.rv;
+      if (p.y > confettiCanvas.height + 20) {
+        p.opacity -= 0.02;
+      }
+      if (p.opacity <= 0) return;
+      alive++;
+      confettiCtx.save();
+      confettiCtx.translate(p.x, p.y);
+      confettiCtx.rotate(p.rotation);
+      confettiCtx.globalAlpha = p.opacity;
+      confettiCtx.fillStyle = p.color;
+      confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      confettiCtx.restore();
+    });
+    if (alive > 0) {
+      requestAnimationFrame(animateConfetti);
+    } else {
+      confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiRunning = false;
+    }
+  }
+
+  function stopConfetti() {
+    confettiRunning = false;
+    confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+  }
+
+  // Event listeners
+  spinBtn.addEventListener('click', spin);
+
+  addBtn.addEventListener('click', () => {
+    addName(nameInput.value);
+    nameInput.value = '';
+    nameInput.focus();
+  });
+
+  nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      addName(nameInput.value);
+      nameInput.value = '';
+    }
+  });
+
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      parseCSV(ev.target.result);
+    };
+    reader.readAsText(file);
+    fileInput.value = '';
+  });
+
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => parseCSV(ev.target.result);
+    reader.readAsText(file);
+  });
+
+  participantList.addEventListener('click', (e) => {
+    const btn = e.target.closest('.remove');
+    if (!btn) return;
+    removeName(parseInt(btn.dataset.index, 10));
+  });
+
+  clearBtn.addEventListener('click', () => {
+    if (participants.length === 0) return;
+    participants = [];
+    currentAngle = 0;
+    updateUI();
+  });
+
+  btnClose.addEventListener('click', hideModal);
+  btnSpinAgain.addEventListener('click', () => {
+    hideModal();
+    setTimeout(spin, 400);
+  });
+  btnRemoveWinner.addEventListener('click', () => {
+    if (lastWinner !== null && lastWinner < participants.length) {
+      removeName(lastWinner);
+      lastWinner = null;
+    }
+    hideModal();
+    if (participants.length >= 2) setTimeout(spin, 400);
+  });
+  modalOverlay.addEventListener('click', (e) => {
+    if (e.target === modalOverlay) hideModal();
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+  updateUI();
+})();
+</script>
+</body>
+</html>
